@@ -1,0 +1,936 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>The Wizard – AI Dispensary Assistant</title>
+<script src="https://unpkg.com/react@18.3.1/umd/react.development.js" crossorigin="anonymous"></script>
+<script src="https://unpkg.com/react-dom@18.3.1/umd/react-dom.development.js" crossorigin="anonymous"></script>
+<script src="https://unpkg.com/@babel/standalone@7.29.0/babel.min.js" crossorigin="anonymous"></script>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@400;600;700&display=swap" rel="stylesheet">
+<style>
+html, body, #root { height: 100%; margin: 0; padding: 0; }
+html { height: -webkit-fill-available; }
+body { font-family: 'Helvetica Neue', Helvetica, Arial, sans-serif; overflow: hidden; min-height: -webkit-fill-available; }
+::-webkit-scrollbar { width: 4px; height: 4px; }
+::-webkit-scrollbar-track { background: rgba(0,0,0,0.2); }
+::-webkit-scrollbar-thumb { background: #5a4828; border-radius: 4px; }
+.sugg-scroll::-webkit-scrollbar { height: 3px; }
+.sugg-scroll::-webkit-scrollbar-thumb { background: #6a5030; border-radius: 3px; }
+input::placeholder { color: #5a4828; }
+@keyframes blink { 0%,100%{opacity:0.3} 50%{opacity:1} }
+@keyframes fadeIn { from{opacity:0;transform:translateY(6px)} to{opacity:1;transform:translateY(0)} }
+.msg-in { animation: fadeIn 0.22s ease; }
+.cat-btn { transition: all 0.15s; }
+.cat-btn:hover { transform: translateY(-2px); }
+</style>
+</head>
+<body>
+<div id="root"></div>
+<script type="text/babel">
+
+const TWEAK_DEFAULTS = { theme:"dark", accentColor:"#c9a84c", cardRadius:10, lang:"en" };
+
+// ── Data ───────────────────────────────────────────────────────────────────
+const PRODUCTS = [
+  { id:1,  name:"Bush Cake",       type:"strain", promo:true,  thc:"24%", effect:"Relaxing",   desc:"A sweet and earthy indica-dominant hybrid delivering full-body relaxation with a dessert-like aroma of vanilla and spice. Great for unwinding in the evening." },
+  { id:2,  name:"Purple Haze",     type:"strain", promo:false, thc:"20%", effect:"Uplifting",  desc:"The legendary sativa classic. Euphoric and creative, with a distinctly sweet berry and earthy flavor. Perfect for daytime adventures." },
+  { id:3,  name:"OG Kush",         type:"strain", promo:false, thc:"22%", effect:"Balanced",   desc:"West Coast royalty. A balanced hybrid with a complex aroma of fuel, skunk, and spice. Delivers stress relief and mental clarity simultaneously." },
+  { id:4,  name:"Blue Dream",      type:"strain", promo:true,  thc:"21%", effect:"Creative",   desc:"California's most beloved hybrid. Gentle full-body relaxation coupled with cerebral invigoration that sparks creativity without sedation." },
+  { id:5,  name:"Gelato",          type:"strain", promo:false, thc:"25%", effect:"Euphoric",   desc:"A potent hybrid from the Cookie family. Sweet, dessert-like aroma with lavender and citrus finish. Fast-acting euphoria balanced by physical calm." },
+  { id:6,  name:"Sour Diesel",     type:"strain", promo:false, thc:"19%", effect:"Energizing", desc:"A fast-acting sativa with a pungent diesel aroma. Delivers dreamy cerebral effects great for social situations and creative work." },
+  { id:7,  name:"Wedding Cake",    type:"strain", promo:true,  thc:"23%", effect:"Relaxing",   desc:"Rich tangy flavor with earthy pepper undertones. This indica-dominant hybrid provides relaxing euphoric effects that soothe body and mind." },
+  { id:8,  name:"Runtz",           type:"strain", promo:false, thc:"26%", effect:"Happy",      desc:"Named for the candy, this sweet and fruity hybrid is exceptionally smooth. Long-lasting effects uplift the mood and relax the body in equal measure." },
+  { id:9,  name:"Rolling Papers",  type:"tool",   promo:true,  desc:"Ultra-thin hemp rolling papers. 50 leaves per booklet, slow-burn formula with natural gum. Unbleached and chlorine-free for the cleanest smoke." },
+  { id:10, name:"Glass Pipe",      type:"tool",   promo:false, desc:"Hand-blown borosilicate glass spoon pipe. Heat-resistant, easy to clean, compact for travel. Each piece uniquely crafted with colorful swirl accents." },
+  { id:11, name:"4-Piece Grinder", type:"tool",   promo:false, desc:"Aircraft-grade aluminum grinder with kief catcher. Sharp diamond-cut teeth break down herb evenly. Magnetic lid, pollen screen included." },
+  { id:12, name:"Bong",            type:"tool",   promo:true,  desc:"Double-perc water pipe with ice catcher. Dual percolators provide ultra-smooth cool hits. Borosilicate glass, 14mm bowl, 12 inches tall." },
+  { id:13, name:"Vaporizer",       type:"tool",   promo:false, desc:"Portable dry herb vaporizer with precision temperature control 180–220°C. Ceramic chamber, 45-second heat-up, USB-C charging, 90-min battery." },
+  { id:14, name:"Dab Rig",         type:"tool",   promo:false, desc:"Compact mini dab rig for concentrates. Recycler design keeps water moving for smooth hits. 10mm quartz banger included." },
+  { id:15, name:"Rolling Tray",    type:"tool",   promo:true,  desc:"Large magnetic rolling tray with snap-on lid. Dividers for papers, tips, and herb. Printed with an original wizard design." },
+  { id:16, name:"Arc Lighter",     type:"tool",   promo:false, desc:"Windproof plasma arc lighter. No butane — USB-C rechargeable with 300 lights per charge. Built-in LED indicator." },
+];
+
+const CAT_META = {
+  strains: { label:'STRAINS', labelEs:'CEPAS',   emoji:'🌿' },
+  promos:  { label:'PROMOS',  labelEs:'PROMOS',  emoji:'⭐' },
+  tools:   { label:'TOOLS',   labelEs:'HERRAM.', emoji:'⚗️' },
+  all:     { label:'ALL',     labelEs:'TODO',    emoji:'✦' },
+};
+
+const GREETING    = { role:'assistant', content:"Welcome, seeker. I'm the Wizard — your guide through strains, tools, and today's deals. What are you looking for?" };
+const GREETING_ES = { role:'assistant', content:"Bienvenido, buscador. Soy el Mago — tu guía entre cepas, herramientas y las ofertas de hoy. ¿Qué estás buscando?" };
+
+const SUGGESTIONS_EN = [
+  { label:"What's good for sleep?",   q:"What strain is best for sleep?" },
+  { label:"Any deals today? 🏷️",       q:"What are today's promos and deals?" },
+  { label:"Best for creativity?",      q:"Which strain is best for creativity and focus?" },
+  { label:"I'm new, where do I start?",q:"I'm new to cannabis. Where should I start?" },
+];
+const SUGGESTIONS_ES = [
+  { label:"¿Qué va bien para dormir?",     q:"¿Qué cepa es mejor para dormir?" },
+  { label:"¿Hay ofertas hoy? 🏷️",           q:"¿Cuáles son las promociones de hoy?" },
+  { label:"¿Mejor para creatividad?",       q:"¿Qué cepa es mejor para creatividad y enfoque?" },
+  { label:"Soy nuevo, ¿por dónde empiezo?", q:"Soy nuevo con el cannabis. ¿Por dónde empiezo?" },
+];
+
+const T_STRINGS = {
+  en: { browse:'BROWSE', home:'← Home', back:'← Back', items:'items', placeholder:'Ask about strains, products, deals…', wizardTitle:'WIZARD', strains:'strains', tools:'tools', promos:'promos' },
+  es: { browse:'EXPLORAR', home:'← Inicio', back:'← Volver', items:'artículos', placeholder:'Pregunta sobre cepas, productos, ofertas…', wizardTitle:'MAGO', strains:'cepas', tools:'herramientas', promos:'promociones' },
+};
+
+const SYSTEM_PROMPT = `You are the Wizard, a knowledgeable mystical cannabis dispensary assistant. Products — Strains: Bush Cake (indica, 24%, promo), Purple Haze (sativa, 20%), OG Kush (hybrid, 22%), Blue Dream (hybrid, 21%, promo), Gelato (hybrid, 25%), Sour Diesel (sativa, 19%), Wedding Cake (indica, 23%, promo), Runtz (hybrid, 26%). Tools: Rolling Papers (promo), Glass Pipe, 4-Piece Grinder, Bong (promo), Vaporizer, Dab Rig, Rolling Tray (promo), Arc Lighter. Respond helpfully and concisely in 2-3 sentences. Add a touch of wizard mystique.`;
+
+// ── Flags ──────────────────────────────────────────────────────────────────
+const FlagES = () => (
+  <svg width="24" height="24" viewBox="0 0 24 24" style={{borderRadius:'50%',overflow:'hidden',display:'block'}}>
+    <rect width="24" height="24" fill="#c60b1e"/>
+    <rect y="6" width="24" height="12" fill="#ffc400"/>
+    <rect y="18" width="24" height="6" fill="#c60b1e"/>
+  </svg>
+);
+const FlagGB = () => (
+  <svg width="24" height="24" viewBox="0 0 60 40" style={{borderRadius:'4px',overflow:'hidden',display:'block'}}>
+    <rect width="60" height="40" fill="#012169"/>
+    <path d="M0,0 L60,40 M60,0 L0,40" stroke="#fff" strokeWidth="8"/>
+    <path d="M0,0 L60,40 M60,0 L0,40" stroke="#C8102E" strokeWidth="5"/>
+    <path d="M30,0 V40 M0,20 H60" stroke="#fff" strokeWidth="12"/>
+    <path d="M30,0 V40 M0,20 H60" stroke="#C8102E" strokeWidth="8"/>
+  </svg>
+);
+
+const catLabel = (meta, lang) => lang === 'es' ? meta.labelEs : meta.label;
+
+// ── Theme ──────────────────────────────────────────────────────────────────
+function getTheme(tweaks) {
+  const isDark = tweaks.theme === 'dark';
+  const radius = tweaks.cardRadius || 10;
+  if (isDark) return {
+    isDark:true, radius,
+    bg:'#0d0906', appGrad:'radial-gradient(ellipse 200% 130% at 50% -5%, #2e1e0a 0%, #18120a 35%, #0d0906 80%)',
+    cardBg:'#181208', border:'#4a3820', borderLt:'#6a5830',
+    text:'#e0cda0', subtext:'#7a6840', inputBg:'#120e06', chatBg:'#0e0b06',
+    accent:'#c9a84c', accentDim:'#7a5a20',
+    parchment:'#f5eabf', parchBorder:'#c9a040', parchText:'#1a0e00',
+    panelGrad:'linear-gradient(160deg,#1e1608 0%,#150f06 100%)',
+    frameGrad:'linear-gradient(180deg,#181308 0%,#0e0b05 100%)',
+    btnGrad:'linear-gradient(160deg,#3a2e18 0%,#261c0c 55%,#1e1608 100%)',
+  };
+  return {
+    isDark:false, radius,
+    bg:'#f0e4c8', appGrad:'radial-gradient(ellipse 200% 130% at 50% -5%, #d4c090 0%, #e8d8b8 35%, #f0e4c8 80%)',
+    cardBg:'#e4d4a8', border:'#b8a070', borderLt:'#c8b080',
+    text:'#2a1a08', subtext:'#7a6040', inputBg:'#f5edd5', chatBg:'#e4d0a0',
+    accent:'#8b6020', accentDim:'#c8a050',
+    parchment:'#faf2d8', parchBorder:'#c8a050', parchText:'#1a0e00',
+    panelGrad:'linear-gradient(160deg,#e8d8b8 0%,#dcc8a0 100%)',
+    frameGrad:'linear-gradient(180deg,#e0d0a0 0%,#d0bf90 100%)',
+    btnGrad:'linear-gradient(160deg,#d8c898 0%,#c8b880 55%,#bca870 100%)',
+  };
+}
+
+// ── Hook ──────────────────────────────────────────────────────────────────
+function useBreakpoint() {
+  const [size, setSize] = React.useState({ w:window.innerWidth, h:window.innerHeight });
+  React.useEffect(() => {
+    const fn = () => setSize({ w:window.innerWidth, h:window.innerHeight });
+    window.addEventListener('resize', fn);
+    return () => window.removeEventListener('resize', fn);
+  }, []);
+  return { isMobile:size.w<600, isTablet:size.w>=600&&size.w<1024, isDesktop:size.w>=1024, w:size.w, h:size.h };
+}
+
+// ── Shared UI ──────────────────────────────────────────────────────────────
+const PCOLORS = {
+  strain:['#1a3a1a','#2d5a1b','#1e4a1e','#0f2e0f','#2a4a15','#183518','#224422','#0e2a0e'],
+  tool:  ['#2a2218','#1e1a14','#3a2e20','#2e2418','#1a160f','#251e14','#302819','#1e1710'],
+  promo: ['#3a1a3a','#2e1f3a','#3a2535','#2a1530'],
+};
+
+function PlaceholderImg({ product, size=80, style={} }) {
+  const idx = (product.id-1) % 8;
+  const col = product.promo ? PCOLORS.promo[idx%4] : (PCOLORS[product.type]?.[idx] || '#333');
+  return (
+    <div style={{ width:size, height:size, borderRadius:8, background:col,
+      border:'1.5px solid #4a3820',
+      display:'flex', alignItems:'center', justifyContent:'center',
+      fontSize:size*0.38, flexShrink:0, ...style }}>
+      {product.type==='strain' ? '🌿' : '⚗️'}
+    </div>
+  );
+}
+
+function WizardAvatar({ size=44 }) {
+  return (
+    <div style={{
+      width:size, height:size, borderRadius:10, overflow:'hidden', flexShrink:0,
+      background:'#2a1e0c', border:'2px solid #6a5030',
+      boxShadow:'0 2px 8px rgba(0,0,0,0.5)',
+    }}>
+      <img src="wizard-avatar.png" alt="Wizard" style={{width:'100%',height:'100%',objectFit:'cover',objectPosition:'center top'}}/>
+    </div>
+  );
+}
+
+// ── Stone frame with corner rivets ────────────────────────────────────────
+function StoneFrame({ T, children, style={} }) {
+  const rivetPos = [['top','left'],['top','right'],['bottom','left'],['bottom','right']];
+  return (
+    <div style={{
+      display:'flex', flexDirection:'column', overflow:'hidden', position:'relative',
+      background: T.frameGrad,
+      border: `2.5px solid ${T.border}`,
+      borderTop: `2.5px solid ${T.borderLt}`,
+      boxShadow: [
+        `inset 0 0 0 1px rgba(0,0,0,0.5)`,
+        `inset 0 0 40px rgba(0,0,0,0.35)`,
+        `0 4px 24px rgba(0,0,0,0.6)`,
+        `0 0 0 1px ${T.isDark?'#1a1208':'#a09060'}`,
+      ].join(','),
+      borderRadius: T.radius + 4,
+      ...style
+    }}>
+      {rivetPos.map(([v,h]) => (
+        <div key={`${v}${h}`} style={{
+          position:'absolute', [v]:8, [h]:8,
+          width:13, height:13, borderRadius:'50%',
+          background:'radial-gradient(circle at 35% 30%, #8a7040 0%, #4a3820 55%, #2a1e0c 100%)',
+          border:`1px solid ${T.borderLt}`,
+          boxShadow:'inset 0 1px 2px rgba(0,0,0,0.6), 0 1px 3px rgba(0,0,0,0.4)',
+          zIndex:3, pointerEvents:'none',
+        }}/>
+      ))}
+      {children}
+    </div>
+  );
+}
+
+// ── Chat messages ─────────────────────────────────────────────────────────
+function ChatMessages({ messages, loading, T, flex, greeting: greetingProp }) {
+  const endRef = React.useRef(null);
+  const allMsgs = messages.length ? messages : [greetingProp || GREETING];
+  React.useEffect(() => { endRef.current?.scrollIntoView({ behavior:'smooth', block:'nearest' }); }, [messages, loading]);
+  return (
+    <div style={{ flex:flex||1, overflowY:'auto', padding:'14px 16px', display:'flex', flexDirection:'column', gap:14 }}>
+      {allMsgs.map((m,i) => (
+        m.role==='user' ? (
+          <div key={i} className="msg-in" style={{display:'flex', justifyContent:'flex-end'}}>
+            <div style={{
+              maxWidth:'72%', padding:'10px 16px',
+              borderRadius:'16px 16px 4px 16px',
+              background:`linear-gradient(135deg,${T.accent},${T.isDark?'#9a7830':'#704a10'})`,
+              color:'#fff', fontSize:14, lineHeight:1.55,
+              boxShadow:`0 2px 12px rgba(0,0,0,0.4)`,
+            }}>{m.content}</div>
+          </div>
+        ) : (
+          <div key={i} className="msg-in" style={{display:'flex', alignItems:'flex-start', gap:10}}>
+            <WizardAvatar size={46}/>
+            <div style={{position:'relative', maxWidth:'78%'}}>
+              <div style={{
+                padding:'12px 16px', lineHeight:1.6, fontSize:14, color:T.parchText,
+                background:`linear-gradient(160deg,${T.isDark?'#f5eabf':'#faf2d8'} 0%,${T.isDark?'#e8d898':'#f0e8c0'} 100%)`,
+                border:`1.5px solid ${T.parchBorder}`,
+                borderRadius:'4px 16px 16px 16px',
+                boxShadow:'inset 0 1px 0 rgba(255,255,255,0.4), 0 2px 10px rgba(0,0,0,0.3)',
+              }}>{m.content}</div>
+              <div style={{position:'absolute',top:14,left:-9,width:0,height:0,borderTop:'8px solid transparent',borderBottom:'8px solid transparent',borderRight:`10px solid ${T.isDark?'#f5eabf':'#faf2d8'}`}}/>
+              <div style={{position:'absolute',top:13,left:-11,width:0,height:0,borderTop:'9px solid transparent',borderBottom:'9px solid transparent',borderRight:`11px solid ${T.parchBorder}`,zIndex:-1}}/>
+            </div>
+          </div>
+        )
+      ))}
+      {loading && (
+        <div style={{display:'flex', alignItems:'flex-start', gap:10}}>
+          <WizardAvatar size={46}/>
+          <div style={{position:'relative'}}>
+            <div style={{padding:'12px 16px',background:T.isDark?'#f5eabf':'#faf2d8',border:`1.5px solid ${T.parchBorder}`,borderRadius:'4px 16px 16px 16px',color:T.subtext,fontSize:14}}>
+              <span style={{animation:'blink 1.2s infinite', color:T.accent}}>✦ ✦ ✦</span>
+            </div>
+            <div style={{position:'absolute',top:14,left:-9,width:0,height:0,borderTop:'8px solid transparent',borderBottom:'8px solid transparent',borderRight:`10px solid ${T.isDark?'#f5eabf':'#faf2d8'}`}}/>
+          </div>
+        </div>
+      )}
+      <div ref={endRef}/>
+    </div>
+  );
+}
+
+// ── Suggestions bar (stone pill style) ───────────────────────────────────
+function SuggestionsBar({ T, onSend, setChatInput, lang, isMobile }) {
+  const suggs = lang==='es' ? SUGGESTIONS_ES : SUGGESTIONS_EN;
+  return (
+    <div style={{padding: isMobile ? '8px 10px 6px' : '10px 14px 6px', flexShrink:0}}>
+      <div className="sugg-scroll" style={{display:'flex',gap:8,overflowX:'auto',paddingBottom:4,scrollbarWidth:'thin',scrollbarColor:`${T.accent}55 transparent`}}>
+        {suggs.map((s,i) => (
+          <button key={i} onClick={()=>{ setChatInput(s.q); onSend(s.q); }}
+            style={{
+              flexShrink:0, padding: isMobile ? '7px 12px' : '8px 16px', borderRadius:20,
+              background:`linear-gradient(180deg,${T.isDark?'#2e2414':'#d8c898'} 0%,${T.isDark?'#1e1808':'#c8b880'} 100%)`,
+              border:`1.5px solid ${T.border}`,
+              color:T.accent, fontSize: isMobile ? 11 : 13, cursor:'pointer', whiteSpace:'nowrap',
+              fontFamily:'inherit', fontWeight:600, transition:'all 0.15s',
+              boxShadow:`inset 0 1px 0 rgba(255,220,100,0.1), 0 2px 6px rgba(0,0,0,0.35)`,
+            }}
+            onMouseEnter={e=>{e.currentTarget.style.borderColor=T.accent;e.currentTarget.style.color=T.isDark?'#fff':'#fff';e.currentTarget.style.background=T.accent;}}
+            onMouseLeave={e=>{e.currentTarget.style.borderColor=T.border;e.currentTarget.style.color=T.accent;e.currentTarget.style.background=`linear-gradient(180deg,${T.isDark?'#2e2414':'#d8c898'} 0%,${T.isDark?'#1e1808':'#c8b880'} 100%)`;}}
+          >◆ {s.label}</button>
+        ))}
+      </div>
+    </div>
+  );
+}
+
+// ── Chat input bar (stone carved) ─────────────────────────────────────────
+function ChatInputBar({ value, onChange, onSend, T, placeholder, isMobile }) {
+  const ph = placeholder || 'Ask about strains, products, deals…';
+  return (
+    <div style={{padding: isMobile ? '4px 10px 12px' : '4px 14px 14px', flexShrink:0}}>
+      <div style={{
+        display:'flex', alignItems:'center', gap:12,
+        background: T.isDark
+          ? 'linear-gradient(180deg,#1e1808 0%,#150f06 100%)'
+          : 'linear-gradient(180deg,#f0e4c8 0%,#e4d4a8 100%)',
+        borderRadius: T.radius + 4,
+        border: `2px solid ${T.border}`,
+        borderTop: `2px solid ${T.borderLt}`,
+        boxShadow: `inset 0 2px 10px rgba(0,0,0,${T.isDark?'0.5':'0.15'}), 0 1px 0 rgba(255,220,100,0.06)`,
+        padding: isMobile ? '12px 14px' : '14px 18px',
+      }}>
+        {/* Decorative left rune */}
+        <span style={{fontSize:16,color:T.subtext,flexShrink:0,letterSpacing:-2}}>◇◇</span>
+        <input value={value} onChange={e=>onChange(e.target.value)}
+          onKeyDown={e=>e.key==='Enter'&&value.trim()&&onSend()}
+          placeholder={ph}
+          style={{flex:1,border:'none',background:'transparent',outline:'none',fontSize:15,color:T.text,fontFamily:'inherit'}}/>
+        <button onClick={onSend} disabled={!value.trim()} style={{
+          width:40, height:40, borderRadius:8, border:`1.5px solid ${value.trim()?T.accent:T.border}`,
+          background: value.trim()
+            ? `linear-gradient(160deg,${T.accent},${T.isDark?'#9a7030':'#704a10'})`
+            : T.isDark ? '#1e1808' : '#d8c898',
+          color: value.trim() ? '#fff' : T.subtext,
+          cursor: value.trim() ? 'pointer' : 'default',
+          fontSize:18, display:'flex', alignItems:'center', justifyContent:'center',
+          flexShrink:0, transition:'all 0.15s',
+          boxShadow: value.trim() ? `0 2px 10px ${T.accent}66` : 'none',
+        }}>✦</button>
+      </div>
+    </div>
+  );
+}
+
+// ── Product card (stone tile) ─────────────────────────────────────────────
+function ProductCard({ product, onProduct, T, size='sm' }) {
+  const imgSize = size==='lg' ? 80 : size==='md' ? 60 : 46;
+  return (
+    <button onClick={()=>onProduct(product)} style={{
+      background: T.btnGrad,
+      border:`1.5px solid ${T.border}`,
+      borderTop:`1.5px solid ${T.borderLt}`,
+      borderRadius:T.radius, padding:'10px 6px 8px', cursor:'pointer',
+      display:'flex', flexDirection:'column', alignItems:'center', gap:6,
+      position:'relative', transition:'all 0.15s', outline:'none', height:'auto',
+      boxShadow:`inset 0 1px 0 rgba(255,220,100,0.08), 0 3px 12px rgba(0,0,0,0.4)`,
+    }}
+    onMouseEnter={e=>{e.currentTarget.style.borderColor=T.accent;e.currentTarget.style.borderTopColor=T.accent;e.currentTarget.style.transform='translateY(-2px)';e.currentTarget.style.boxShadow=`inset 0 1px 0 rgba(255,220,100,0.12), 0 6px 20px rgba(0,0,0,0.5), 0 0 0 1px ${T.accent}44`;}}
+    onMouseLeave={e=>{e.currentTarget.style.borderColor=T.border;e.currentTarget.style.borderTopColor=T.borderLt;e.currentTarget.style.transform='translateY(0)';e.currentTarget.style.boxShadow=`inset 0 1px 0 rgba(255,220,100,0.08), 0 3px 12px rgba(0,0,0,0.4)`;}}>
+      {product.promo && <span style={{position:'absolute',top:5,left:5,fontSize:11}}>⭐</span>}
+      <PlaceholderImg product={product} size={imgSize}/>
+      <span style={{fontSize:8, fontWeight:700, letterSpacing:'0.08em', color:T.text, textAlign:'center', lineHeight:1.3, fontFamily:"'Cinzel',serif"}}>
+        {product.name.toUpperCase()}
+      </span>
+      {product.thc && <span style={{fontSize:9,color:T.accent}}>{product.thc}</span>}
+    </button>
+  );
+}
+
+// ── Home screen chat area with wizard panel ───────────────────────────────
+function HomeChatArea({ messages, loading, T, lang, isMobile, greeting }) {
+  const endRef = React.useRef(null);
+  const allMsgs = messages.length ? messages : [greeting || GREETING];
+  React.useEffect(() => { endRef.current?.scrollIntoView({ behavior:'smooth', block:'nearest' }); }, [messages, loading]);
+
+  return (
+    <div style={{flex:1, display:'flex', overflow:'hidden'}}>
+      {/* Message list */}
+      <div style={{flex:1, overflowY:'auto', padding:'14px 16px', display:'flex', flexDirection:'column', gap:14}}>
+        {allMsgs.map((m,i) => (
+          m.role==='user' ? (
+            <div key={i} className="msg-in" style={{display:'flex', justifyContent:'flex-end'}}>
+              <div style={{
+                maxWidth:'72%', padding:'10px 16px',
+                borderRadius:'16px 16px 4px 16px',
+                background:`linear-gradient(135deg,${T.accent},${T.isDark?'#9a7830':'#704a10'})`,
+                color:'#fff', fontSize:14, lineHeight:1.55,
+                boxShadow:`0 2px 12px rgba(0,0,0,0.4)`,
+              }}>{m.content}</div>
+            </div>
+          ) : (
+            <div key={i} className="msg-in" style={{display:'flex', alignItems:'flex-start', gap:10}}>
+              {/* Only show small avatar when wizard panel is hidden (mobile or has messages) */}
+              {(isMobile || messages.length > 0) && <WizardAvatar size={46}/>}
+              <div style={{position:'relative', maxWidth: isMobile||messages.length>0 ? '78%' : '90%'}}>
+                <div style={{
+                  padding:'14px 18px', lineHeight:1.65, fontSize:14, color:T.parchText,
+                  background:`linear-gradient(160deg,${T.isDark?'#f8ecc8':'#faf2d8'} 0%,${T.isDark?'#edd898':'#f0e8c0'} 100%)`,
+                  border:`2px solid ${T.parchBorder}`,
+                  borderRadius:'6px 18px 18px 18px',
+                  boxShadow:'inset 0 1px 0 rgba(255,255,255,0.5), 0 3px 14px rgba(0,0,0,0.35)',
+                  fontFamily: messages.length===0 && i===0 ? "'Cinzel',serif" : 'inherit',
+                  fontSize: messages.length===0 && i===0 && !isMobile ? 15 : 14,
+                }}>{m.content}</div>
+                <div style={{position:'absolute',top:16,left:-10,width:0,height:0,borderTop:'9px solid transparent',borderBottom:'9px solid transparent',borderRight:`11px solid ${T.isDark?'#f8ecc8':'#faf2d8'}`}}/>
+                <div style={{position:'absolute',top:15,left:-12,width:0,height:0,borderTop:'10px solid transparent',borderBottom:'10px solid transparent',borderRight:`13px solid ${T.parchBorder}`,zIndex:-1}}/>
+              </div>
+            </div>
+          )
+        ))}
+        {loading && (
+          <div style={{display:'flex', alignItems:'flex-start', gap:10}}>
+            {(isMobile || messages.length > 0) && <WizardAvatar size={46}/>}
+            <div style={{position:'relative'}}>
+              <div style={{padding:'12px 16px',background:T.isDark?'#f5eabf':'#faf2d8',border:`1.5px solid ${T.parchBorder}`,borderRadius:'4px 16px 16px 16px'}}>
+                <span style={{animation:'blink 1.2s infinite', color:T.accent}}>✦ ✦ ✦</span>
+              </div>
+              <div style={{position:'absolute',top:14,left:-9,width:0,height:0,borderTop:'8px solid transparent',borderBottom:'8px solid transparent',borderRight:`10px solid ${T.isDark?'#f5eabf':'#faf2d8'}`}}/>
+            </div>
+          </div>
+        )}
+        <div ref={endRef}/>
+      </div>
+
+      {/* Wizard illustration panel — desktop, greeting state or early messages */}
+      {!isMobile && (
+        <div style={{
+          width: messages.length > 3 ? 0 : messages.length > 0 ? 120 : 200,
+          flexShrink:0, position:'relative', overflow:'hidden',
+          transition:'width 0.4s ease',
+          borderLeft: messages.length > 3 ? 'none' : `1px solid ${T.isDark?'rgba(74,56,32,0.4)':'rgba(184,160,112,0.4)'}`,
+        }}>
+          <img src="wizard-avatar.png" alt="Wizard" style={{
+            position:'absolute', bottom:-4, right:-8,
+            height:'108%', width:'auto', objectFit:'contain', objectPosition:'bottom right',
+            filter:`drop-shadow(-6px 0 20px rgba(0,0,0,0.7))`,
+            opacity: messages.length > 3 ? 0 : 1,
+            transition: 'opacity 0.3s ease',
+          }}/>
+        </div>
+      )}
+    </div>
+  );
+}
+
+// ── Home content ──────────────────────────────────────────────────────────
+function HomeContent({ messages, loading, onSend, chatInput, setChatInput, T, lang, onCategory, isMobile, w }) {
+  const L = T_STRINGS[lang||'en'];
+  const greeting = lang==='es' ? GREETING_ES : GREETING;
+  const btnCols = w < 360 ? 2 : 4;
+
+  // icon size based on available height — responsive
+  const iconSize = isMobile ? 32 : 44;
+
+  return (
+    <div style={{flex:1, display:'flex', flexDirection:'column', overflow:'hidden', padding: isMobile ? '6px 8px 0' : '8px 12px 0'}}>
+
+      <div style={{flex:1, display:'flex', flexDirection:'column', overflow:'hidden', gap: isMobile ? 6 : 8, minHeight:0}}>
+
+        {/* Category buttons — stone tiles */}
+        <div style={{flex:'0 0 20%', minHeight:0, display:'grid', gridTemplateColumns:`repeat(${btnCols},1fr)`, gap: isMobile ? 5 : 8}}>
+          {(['strains','promos','tools','all']).map(cat => {
+            const meta = CAT_META[cat];
+            return (
+              <button key={cat} className="cat-btn" onClick={()=>onCategory(cat)} style={{
+                background: T.btnGrad,
+                border:`2px solid ${T.border}`,
+                borderTop:`2px solid ${T.borderLt}`,
+                borderRadius:T.radius + 2,
+                cursor:'pointer',
+                display:'flex', flexDirection:'column', alignItems:'center', justifyContent:'center',
+                gap: isMobile ? 4 : 8,
+                outline:'none', width:'100%', height:'100%',
+                boxShadow:`inset 0 1px 0 rgba(255,220,100,0.1), 0 4px 16px rgba(0,0,0,0.55), 0 1px 0 rgba(0,0,0,0.6)`,
+                position:'relative', overflow:'hidden',
+              }}
+              onMouseEnter={e=>{
+                e.currentTarget.style.borderColor=T.accent;
+                e.currentTarget.style.borderTopColor=T.accent;
+                e.currentTarget.style.boxShadow=`inset 0 1px 0 rgba(255,220,100,0.15), 0 6px 24px rgba(0,0,0,0.6), 0 0 0 1px ${T.accent}44`;
+              }}
+              onMouseLeave={e=>{
+                e.currentTarget.style.borderColor=T.border;
+                e.currentTarget.style.borderTopColor=T.borderLt;
+                e.currentTarget.style.boxShadow=`inset 0 1px 0 rgba(255,220,100,0.1), 0 4px 16px rgba(0,0,0,0.55), 0 1px 0 rgba(0,0,0,0.6)`;
+              }}>
+                {/* Icon circle */}
+                <div style={{
+                  width:iconSize, height:iconSize, borderRadius:'50%',
+                  background:T.isDark
+                    ? 'radial-gradient(circle at 35% 30%, #4a3820 0%, #2a1e0c 60%, #1a1208 100%)'
+                    : 'radial-gradient(circle at 35% 30%, #d8c898 0%, #c0a870 60%, #b09060 100%)',
+                  border:`2px solid ${T.borderLt}`,
+                  boxShadow:`inset 0 2px 6px rgba(0,0,0,0.5), 0 2px 6px rgba(0,0,0,0.3)`,
+                  display:'flex', alignItems:'center', justifyContent:'center',
+                  fontSize: isMobile ? 16 : 22,
+                  flexShrink:0,
+                }}>
+                  {meta.emoji}
+                </div>
+                <span style={{
+                  fontSize: isMobile ? 8 : 10, fontWeight:700, letterSpacing:'0.1em',
+                  color:T.accent, fontFamily:"'Cinzel',serif", lineHeight:1,
+                }}>
+                  {catLabel(meta, lang)}
+                </span>
+              </button>
+            );
+          })}
+        </div>
+
+        {/* Chat frame */}
+        <StoneFrame T={T} style={{flex:1, minHeight:0}}>
+          <HomeChatArea messages={messages} loading={loading} T={T} lang={lang} isMobile={isMobile} greeting={greeting}/>
+        </StoneFrame>
+
+      </div>
+
+      {/* Bottom tray — suggestions + input */}
+      <div style={{
+        margin: isMobile ? '5px -8px 8px' : '6px -8px 10px',
+        background: T.isDark
+          ? 'linear-gradient(180deg,#1a1408 0%,#110e06 100%)'
+          : 'linear-gradient(180deg,#e8d8b8 0%,#d8c898 100%)',
+        borderRadius: T.radius + 4,
+        border:`2px solid ${T.border}`,
+        borderTop:`2px solid ${T.borderLt}`,
+        boxShadow:`inset 0 1px 0 rgba(255,220,100,0.08), 0 -2px 16px rgba(0,0,0,0.3)`,
+        flexShrink:0,
+      }}>
+        <SuggestionsBar T={T} onSend={onSend} setChatInput={setChatInput} lang={lang} isMobile={isMobile}/>
+        <ChatInputBar value={chatInput} onChange={setChatInput} onSend={()=>onSend(chatInput)} T={T} placeholder={L.placeholder} isMobile={isMobile}/>
+      </div>
+
+    </div>
+  );
+}
+
+// ── Category content ──────────────────────────────────────────────────────
+function CategoryContent({ cat, onProduct, onHome, messages, loading, onSend, chatInput, setChatInput, T, cols, lang }) {
+  const products = cat==='all' ? PRODUCTS
+    : cat==='promos' ? PRODUCTS.filter(p=>p.promo)
+    : PRODUCTS.filter(p=>p.type===cat.replace(/s$/,''));
+  const cardSize = cols>=6 ? 'lg' : cols>=4 ? 'md' : 'sm';
+  const meta = CAT_META[cat];
+
+  return (
+    <div style={{flex:1, display:'flex', flexDirection:'column', overflow:'hidden'}}>
+      {/* Header bar */}
+      <div style={{
+        flexShrink:0, padding:'10px 16px 0', display:'flex', alignItems:'center', gap:10,
+      }}>
+        <button onClick={onHome} style={{
+          display:'flex', alignItems:'center', gap:6, padding:'6px 14px',
+          borderRadius:20,
+          background: T.isDark ? 'linear-gradient(160deg,#2e2414,#1e1808)' : 'linear-gradient(160deg,#d8c898,#c8b880)',
+          border:`1.5px solid ${T.border}`,
+          color:T.accent, fontSize:12, fontWeight:700, cursor:'pointer',
+          fontFamily:"'Cinzel',serif", outline:'none', transition:'all 0.15s',
+          boxShadow:`0 2px 8px rgba(0,0,0,0.3)`,
+        }}
+        onMouseEnter={e=>{e.currentTarget.style.borderColor=T.accent;}}
+        onMouseLeave={e=>{e.currentTarget.style.borderColor=T.border;}}>
+          ← Home
+        </button>
+        <span style={{fontSize:14, fontWeight:700, letterSpacing:'0.08em', color:T.accent, fontFamily:"'Cinzel',serif"}}>
+          {meta.emoji} {catLabel(meta, lang)}
+        </span>
+        <span style={{marginLeft:'auto', fontSize:11, color:T.subtext}}>{products.length} {lang==='es'?'artículos':'items'}</span>
+      </div>
+
+      <div style={{flex:1, overflowY:'auto', padding:'10px 16px',
+        display:'grid', gridTemplateColumns:`repeat(${cols},1fr)`, gap:10, alignContent:'start'}}>
+        {products.map(p => <ProductCard key={p.id} product={p} onProduct={onProduct} T={T} size={cardSize}/>)}
+      </div>
+
+      {messages.length > 0 && (
+        <div style={{
+          margin:'0 16px 0', flexShrink:0,
+          background: T.isDark ? 'linear-gradient(180deg,#1e1808,#150f06)' : 'linear-gradient(180deg,#e8d8b8,#d8c898)',
+          border:`1.5px solid ${T.border}`,
+          borderRadius: T.radius+4,
+          boxShadow:`0 -2px 16px rgba(0,0,0,0.3)`,
+        }}>
+          <div style={{maxHeight:160, overflowY:'auto'}}>
+            <ChatMessages messages={messages} loading={loading} T={T} flex="none"/>
+          </div>
+        </div>
+      )}
+      {loading && !messages.length && (
+        <div style={{padding:'8px 16px',color:T.accent,fontSize:14}}>
+          <span style={{animation:'blink 1.2s infinite'}}>✦ ✦ ✦</span>
+        </div>
+      )}
+      <ChatInputBar value={chatInput} onChange={setChatInput} onSend={()=>onSend(chatInput)} T={T}/>
+    </div>
+  );
+}
+
+// ── Product detail ────────────────────────────────────────────────────────
+function ProductDetailContent({ product, messages, loading, onSend, chatInput, setChatInput, T, isDesktop, onBack }) {
+  return (
+    <div style={{flex:1, display:'flex', flexDirection:'column', overflow:'hidden'}}>
+      {/* Title bar */}
+      <div style={{flexShrink:0, padding:'10px 16px 0', display:'flex', alignItems:'center', gap:10}}>
+        <span style={{fontSize:14, fontWeight:700, color:T.accent, letterSpacing:'0.06em', fontFamily:"'Cinzel',serif"}}>{product.name}</span>
+        {product.promo && (
+          <span style={{fontSize:11,background:`${T.accent}22`,color:T.accent,padding:'2px 10px',borderRadius:20,fontWeight:700,border:`1px solid ${T.accent}44`}}>
+            ⭐ ON PROMO
+          </span>
+        )}
+      </div>
+
+      <div style={{flex:1, overflowY:'auto', padding:isDesktop?'16px 28px':'10px 16px',
+        display:'flex', flexDirection:isDesktop?'row':'column', gap:isDesktop?28:16, alignItems:'flex-start'}}>
+        <div style={{flexShrink:0, display:'flex', flexDirection:'column', gap:12}}>
+          <div style={{borderRadius:T.radius, border:`2px solid ${T.border}`, overflow:'hidden',boxShadow:`0 4px 20px rgba(0,0,0,0.5)`}}>
+            <PlaceholderImg product={product} size={isDesktop?200:140} style={{borderRadius:0}}/>
+          </div>
+          <div style={{textAlign:'center',fontSize:9,color:T.subtext,fontFamily:"'Cinzel',serif"}}>[{product.name}]</div>
+          <button onClick={onBack} style={{
+            display:'flex', alignItems:'center', justifyContent:'center', gap:6,
+            padding:'10px 0', borderRadius:T.radius,
+            background: T.isDark ? 'linear-gradient(160deg,#2e2414,#1e1808)' : 'linear-gradient(160deg,#d8c898,#c8b880)',
+            border:`1.5px solid ${T.border}`,
+            color:T.accent, fontSize:13, fontWeight:700, cursor:'pointer',
+            fontFamily:"'Cinzel',serif", outline:'none', transition:'all 0.15s', width:'100%',
+            boxShadow:`0 2px 8px rgba(0,0,0,0.3)`,
+          }}
+          onMouseEnter={e=>{e.currentTarget.style.borderColor=T.accent;}}
+          onMouseLeave={e=>{e.currentTarget.style.borderColor=T.border;}}>
+            ← Back
+          </button>
+        </div>
+
+        <div style={{flex:1, minWidth:0}}>
+          <div style={{display:'flex',alignItems:'center',gap:10,marginBottom:8,flexWrap:'wrap'}}>
+            <div style={{fontSize:isDesktop?22:17,fontWeight:700,color:T.text,fontFamily:"'Cinzel',serif"}}>{product.name}</div>
+            {product.promo && <span style={{fontSize:11,background:`${T.accent}22`,color:T.accent,padding:'2px 10px',borderRadius:20,fontWeight:700,border:`1px solid ${T.accent}44`}}>⭐ ON PROMO</span>}
+          </div>
+          {product.thc && <div style={{fontSize:13,color:T.accent,fontWeight:700,marginBottom:10,letterSpacing:'0.08em',fontFamily:"'Cinzel',serif"}}>THC {product.thc} · {product.effect}</div>}
+          <div style={{fontSize:isDesktop?15:13,color:T.text,lineHeight:1.7,opacity:0.85}}>{product.desc}</div>
+        </div>
+      </div>
+
+      {messages.length > 0 && (
+        <div style={{
+          margin:'0 16px 0', flexShrink:0,
+          background: T.isDark ? 'linear-gradient(180deg,#1e1808,#150f06)' : 'linear-gradient(180deg,#e8d8b8,#d8c898)',
+          border:`1.5px solid ${T.border}`,
+          borderRadius: T.radius+4,
+          boxShadow:`0 -2px 16px rgba(0,0,0,0.3)`,
+        }}>
+          <div style={{maxHeight:160, overflowY:'auto'}}>
+            <ChatMessages messages={messages} loading={loading} T={T} flex="none"/>
+          </div>
+        </div>
+      )}
+      {loading && !messages.length && (
+        <div style={{padding:'8px 16px',color:T.accent,fontSize:14}}>
+          <span style={{animation:'blink 1.2s infinite'}}>✦ ✦ ✦</span>
+        </div>
+      )}
+      <ChatInputBar value={chatInput} onChange={setChatInput} onSend={()=>onSend(chatInput)} T={T} placeholder={`Ask about ${product.name}…`}/>
+    </div>
+  );
+}
+
+// ── API Key Modal ─────────────────────────────────────────────────────────
+function ApiKeyModal({ onSave, onClose, T }) {
+  const [val, setVal] = React.useState('');
+  return (
+    <div onClick={onClose} style={{position:'fixed',inset:0,background:'rgba(0,0,0,0.75)',display:'flex',alignItems:'center',justifyContent:'center',zIndex:9999}}>
+      <div onClick={e=>e.stopPropagation()} style={{
+        background: T.isDark ? 'linear-gradient(160deg,#1e1808,#150f06)' : 'linear-gradient(160deg,#e8d8b8,#d8c898)',
+        border:`2px solid ${T.border}`,
+        borderTop:`2px solid ${T.borderLt}`,
+        borderRadius:T.radius+6,padding:28,maxWidth:420,width:'90%',
+        boxShadow:`0 8px 40px rgba(0,0,0,0.6), inset 0 1px 0 rgba(255,220,100,0.1)`,
+        position:'relative',
+      }}>
+        <button onClick={onClose} style={{
+          position:'absolute',top:12,right:12,width:30,height:30,borderRadius:'50%',
+          border:`1.5px solid ${T.border}`,
+          background: T.isDark ? '#2e2414' : '#d8c898',
+          color:T.text,fontSize:14,cursor:'pointer',
+          display:'flex',alignItems:'center',justifyContent:'center',fontFamily:'inherit',
+        }}>✕</button>
+        <div style={{marginBottom:6,fontSize:18,fontWeight:700,color:T.accent,fontFamily:"'Cinzel',serif"}}>🧙 Enter Your API Key</div>
+        <div style={{fontSize:13,color:T.subtext,marginBottom:20,lineHeight:1.6}}>
+          The Wizard uses the Claude API. Your key is stored only in your browser's localStorage.
+        </div>
+        <input
+          type="password"
+          value={val}
+          onChange={e=>setVal(e.target.value)}
+          onKeyDown={e=>e.key==='Enter'&&val.trim()&&onSave(val.trim())}
+          placeholder="sk-ant-..."
+          style={{
+            width:'100%',padding:'10px 12px',borderRadius:10,
+            border:`1.5px solid ${T.border}`,
+            background:T.isDark?'#120e06':'#f5edd5',
+            color:T.text,fontSize:14,fontFamily:'inherit',outline:'none',boxSizing:'border-box',marginBottom:14
+          }}
+        />
+        <button onClick={()=>val.trim()&&onSave(val.trim())} style={{
+          width:'100%',padding:'10px 0',borderRadius:10,border:'none',
+          background:val.trim()?`linear-gradient(135deg,${T.accent},${T.isDark?'#9a7030':'#704a10'})`:'#555',
+          color:'#fff',fontSize:14,fontWeight:700,cursor:val.trim()?'pointer':'default',fontFamily:"'Cinzel',serif",
+          boxShadow:val.trim()?`0 2px 12px ${T.accent}55`:'none',
+        }}>Save & Continue</button>
+        <div style={{marginTop:12,fontSize:11,color:T.subtext,textAlign:'center'}}>
+          Get a key at <a href="https://console.anthropic.com" target="_blank" style={{color:T.accent}}>console.anthropic.com</a>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+// ── Cog Menu ──────────────────────────────────────────────────────────────
+function CogMenu({ T, tweaks, saveTweak, apiKey, onApiKey, isMobile }) {
+  const [open, setOpen] = React.useState(false);
+  const ref = React.useRef(null);
+
+  React.useEffect(() => {
+    const h = (e) => { if (ref.current && !ref.current.contains(e.target)) setOpen(false); };
+    document.addEventListener('mousedown', h);
+    return () => document.removeEventListener('mousedown', h);
+  }, []);
+
+  const btnStyle = {
+    display:'flex', alignItems:'center', gap:8, width:'100%',
+    padding:'9px 14px', borderRadius:8, border:'none', background:'transparent',
+    color:T.text, fontSize:13, fontWeight:600, cursor:'pointer',
+    fontFamily:'inherit', textAlign:'left', transition:'background 0.12s',
+  };
+
+  return (
+    <div ref={ref} style={{position:'relative'}}>
+      <button onClick={()=>setOpen(o=>!o)} style={{
+        display:'flex', alignItems:'center', justifyContent:'center',
+        width:isMobile?34:38, height:isMobile?34:38,
+        borderRadius:20, border:'1.5px solid rgba(255,220,120,0.5)',
+        background:open ? 'rgba(0,0,0,0.5)' : 'rgba(0,0,0,0.3)',
+        color:'#f5dfa0', fontSize:isMobile?16:17,
+        cursor:'pointer', outline:'none', transition:'all 0.15s',
+      }}
+      onMouseEnter={e=>{e.currentTarget.style.background='rgba(0,0,0,0.45)';}}
+      onMouseLeave={e=>{e.currentTarget.style.background=open?'rgba(0,0,0,0.5)':'rgba(0,0,0,0.3)';}}>
+        ⚙️
+      </button>
+      {open && (
+        <div style={{
+          position:'absolute', top:'calc(100% + 8px)', right:0,
+          background:T.isDark?'linear-gradient(160deg,#1e1808,#150f06)':'linear-gradient(160deg,#e8d8b8,#d8c898)',
+          border:`1.5px solid ${T.border}`,
+          borderRadius:12, boxShadow:`0 8px 30px rgba(0,0,0,0.5)`,
+          minWidth:190, zIndex:9999, overflow:'hidden',
+          animation:'fadeIn 0.12s ease',
+        }}>
+          <button onClick={()=>saveTweak('theme', tweaks.theme==='dark'?'light':'dark')} style={btnStyle}
+            onMouseEnter={e=>{e.currentTarget.style.background=T.isDark?'rgba(255,220,100,0.08)':'rgba(0,0,0,0.08)';}}
+            onMouseLeave={e=>{e.currentTarget.style.background='transparent';}}>
+            <span style={{fontSize:16}}>{tweaks.theme==='dark'?'☀️':'🌙'}</span>
+            {tweaks.theme==='dark' ? 'Light mode' : 'Dark mode'}
+          </button>
+          <div style={{height:1,background:T.border,margin:'0 10px'}}/>
+          <button onClick={()=>{ onApiKey(); setOpen(false); }} style={btnStyle}
+            onMouseEnter={e=>{e.currentTarget.style.background=T.isDark?'rgba(255,220,100,0.08)':'rgba(0,0,0,0.08)';}}
+            onMouseLeave={e=>{e.currentTarget.style.background='transparent';}}>
+            <span style={{fontSize:16}}>{apiKey ? '🔑' : '⚙️'}</span>
+            {apiKey ? 'Change API key' : 'Set API key'}
+          </button>
+        </div>
+      )}
+    </div>
+  );
+}
+
+// ── App ────────────────────────────────────────────────────────────────────
+function App() {
+  const [tweaks, setTweaks] = React.useState(() => {
+    try { return JSON.parse(localStorage.getItem('wiz_tweaks')||'null') || TWEAK_DEFAULTS; } catch { return TWEAK_DEFAULTS; }
+  });
+  const [apiKey, setApiKey] = React.useState(() => localStorage.getItem('wiz_apikey') || '');
+  const [showApiModal, setShowApiModal] = React.useState(false);
+  const [screen, setScreen] = React.useState('home');
+  const [activeCategory, setActiveCategory] = React.useState(null);
+  const [selectedProduct, setSelectedProduct] = React.useState(null);
+  const [messages, setMessages] = React.useState([]);
+  const [chatInput, setChatInput] = React.useState('');
+  const [loading, setLoading] = React.useState(false);
+
+  const T = getTheme(tweaks);
+  const { isMobile, isTablet, isDesktop, w, h } = useBreakpoint();
+  const cols = w>=900 ? 6 : w>=640 ? 4 : 2;
+
+  const saveTweak = (key, val) => {
+    const next = {...tweaks, [key]:val};
+    setTweaks(next);
+    localStorage.setItem('wiz_tweaks', JSON.stringify(next));
+  };
+  const saveApiKey = (key) => { setApiKey(key); localStorage.setItem('wiz_apikey', key); setShowApiModal(false); };
+
+  const sendMessage = async (text) => {
+    if (!text?.trim()) return;
+    if (!apiKey) { setShowApiModal(true); return; }
+    setChatInput('');
+    setMessages(m => [...m, { role:'user', content:text }]);
+    setLoading(true);
+    try {
+      const res = await fetch('https://api.anthropic.com/v1/messages', {
+        method:'POST',
+        headers:{
+          'content-type':'application/json',
+          'x-api-key': apiKey,
+          'anthropic-version':'2023-06-01',
+          'anthropic-dangerous-direct-browser-access':'true',
+        },
+        body: JSON.stringify({
+          model:'claude-haiku-4-5-20251001',
+          max_tokens:256,
+          system:SYSTEM_PROMPT,
+          messages:[{ role:'user', content:text }],
+        })
+      });
+      if (!res.ok) {
+        const err = await res.json().catch(()=>({}));
+        if (res.status===401) {
+          setShowApiModal(true);
+          setMessages(m => [...m, { role:'assistant', content:"✦ My crystal ball cannot reach the ether — the API key appears invalid. Please check it and try again." }]);
+        } else {
+          setMessages(m => [...m, { role:'assistant', content:`✦ The arcane connection faltered (${err.error?.message||res.statusText}). Please try again.` }]);
+        }
+      } else {
+        const data = await res.json();
+        setMessages(m => [...m, { role:'assistant', content:data.content?.[0]?.text || "✦ The crystal ball is cloudy. Please try again." }]);
+      }
+    } catch(e) {
+      setMessages(m => [...m, { role:'assistant', content:"✦ The crystal ball is cloudy. Please try again in a moment." }]);
+    }
+    setLoading(false);
+  };
+
+  const goHome     = () => { setScreen('home');     setActiveCategory(null); setSelectedProduct(null); };
+  const goCategory = (cat) => { setActiveCategory(cat); setScreen('category'); setSelectedProduct(null); };
+  const goProduct  = (p) => { setSelectedProduct(p); setScreen('product'); };
+  const goBack     = () => { setScreen('category'); setSelectedProduct(null); };
+
+  const breadcrumb = screen==='home' ? null : screen==='category' ? CAT_META[activeCategory]?.label : selectedProduct?.name;
+  const breadcrumbParent = screen==='product' ? CAT_META[activeCategory]?.label : null;
+
+  return (
+    <div style={{
+      height:'100dvh', minHeight:'100vh', display:'flex', flexDirection:'column',
+      background: T.appGrad,
+      transition:'background 0.3s',
+      position:'relative',
+    }}>
+      {/* Side vignette overlays for dungeon effect */}
+      <div style={{position:'absolute',top:0,left:0,bottom:0,width:'8%',background:'linear-gradient(90deg,rgba(0,0,0,0.65),transparent)',pointerEvents:'none',zIndex:0}}/>
+      <div style={{position:'absolute',top:0,right:0,bottom:0,width:'8%',background:'linear-gradient(-90deg,rgba(0,0,0,0.65),transparent)',pointerEvents:'none',zIndex:0}}/>
+
+      {showApiModal && <ApiKeyModal onSave={saveApiKey} onClose={()=>setShowApiModal(false)} T={T}/>}
+
+      {/* ── Navbar ── */}
+      <div style={{
+        flexShrink:0, zIndex:10, position:'relative',
+        background:'linear-gradient(180deg,#e8b96a 0%,#c48a38 35%,#b07830 65%,#c9903e 100%)',
+        borderBottom:'3px solid #7a4a10',
+        boxShadow:'0 3px 0 #4a2808, 0 5px 16px rgba(0,0,0,0.5), inset 0 1px 0 rgba(255,235,150,0.5)',
+      }}>
+        <div style={{maxWidth:1180, margin:'0 auto', height:isMobile?48:58, display:'flex', alignItems:'center', gap:isMobile?8:14, padding:isMobile?'0 10px':'0 18px'}}>
+
+          {/* Logo */}
+          <button onClick={goHome} style={{display:'flex',alignItems:'center',gap:8,background:'none',border:'none',cursor:'pointer',padding:0}}>
+            <div style={{
+              width:isMobile?30:38, height:isMobile?30:38, borderRadius:isMobile?8:10,
+              background:'linear-gradient(135deg,#1a0d2e,#3a2060)',
+              border:'1.5px solid rgba(255,220,120,0.4)',
+              display:'flex',alignItems:'center',justifyContent:'center',flexShrink:0,
+              boxShadow:'0 2px 8px rgba(0,0,0,0.4)',
+            }}>
+              <img src="wizard-hat.png" alt="hat" style={{width:isMobile?20:26,height:isMobile?20:26,objectFit:'contain',filter:'invert(1) sepia(1) saturate(3) hue-rotate(5deg) brightness(1.4)'}}/>
+            </div>
+            <span style={{fontSize:isMobile?13:18,fontWeight:700,letterSpacing:'0.1em',color:'#fff',textShadow:'0 1px 4px rgba(0,0,0,0.6)',fontFamily:"'Cinzel',serif",whiteSpace:'nowrap'}}>WIZARD</span>
+          </button>
+
+          {/* Desktop breadcrumb */}
+          {isDesktop && screen!=='home' && (
+            <div style={{flex:1,display:'flex',alignItems:'center',gap:6,color:'rgba(255,255,255,0.75)',fontSize:12}}>
+              <span style={{cursor:'pointer',opacity:0.75}} onClick={goHome}>Home</span>
+              {breadcrumbParent && <><span>›</span><span style={{cursor:'pointer',opacity:0.75}} onClick={goBack}>{breadcrumbParent}</span></>}
+              <span>›</span>
+              <span style={{color:'#fff',fontWeight:700}}>{breadcrumb}</span>
+            </div>
+          )}
+
+          {/* Mobile back */}
+          {!isDesktop && screen!=='home' && (
+            <button onClick={screen==='product'?goBack:goHome} style={{
+              width:30,height:30,borderRadius:8,border:'1px solid rgba(255,255,255,0.35)',
+              background:'rgba(0,0,0,0.25)',cursor:'pointer',fontSize:14,color:'#fff',
+              display:'flex',alignItems:'center',justifyContent:'center',marginLeft:'auto',
+            }}>←</button>
+          )}
+
+          {/* Right controls */}
+          <div style={{marginLeft:'auto',display:'flex',alignItems:'center',gap:isMobile?5:8,flexShrink:0}}>
+            {!isMobile && (
+              <div style={{
+                display:'flex',alignItems:'center',gap:5,
+                border:'1.5px solid rgba(255,220,120,0.5)',borderRadius:8,
+                padding:'5px 12px',fontSize:11,fontWeight:700,
+                color:'#f5dfa0',letterSpacing:'0.06em',
+                background:'rgba(0,0,0,0.25)',whiteSpace:'nowrap',
+                fontFamily:"'Cinzel',serif",
+              }}>
+                <span style={{color:'#e0c97a'}}>◆</span> Powered by NUNTUI
+              </div>
+            )}
+            <button onClick={()=>saveTweak('lang', tweaks.lang==='es'?'en':'es')} style={{
+              display:'flex',alignItems:'center',padding:isMobile?'5px 6px':'6px 10px',
+              borderRadius:20,border:'1.5px solid rgba(255,220,120,0.5)',
+              background:'rgba(0,0,0,0.25)',cursor:'pointer',
+              fontFamily:'inherit',outline:'none',transition:'all 0.15s',
+            }}
+            onMouseEnter={e=>{e.currentTarget.style.background='rgba(0,0,0,0.45)';}}
+            onMouseLeave={e=>{e.currentTarget.style.background='rgba(0,0,0,0.25)';}}>
+              {tweaks.lang==='es' ? <FlagGB/> : <FlagES/>}
+            </button>
+            <CogMenu T={T} tweaks={tweaks} saveTweak={saveTweak} apiKey={apiKey} onApiKey={()=>setShowApiModal(true)} isMobile={isMobile}/>
+          </div>
+        </div>
+      </div>
+
+      {/* ── Body ── */}
+      <div style={{flex:1, display:'flex', overflow:'hidden', justifyContent:'center', position:'relative', zIndex:1}}>
+        <div style={{width:'100%', maxWidth:1180, display:'flex', flexDirection:'column', overflow:'hidden'}}>
+          {screen==='home' && (
+            <HomeContent messages={messages} loading={loading} onSend={sendMessage} chatInput={chatInput} setChatInput={setChatInput} T={T} lang={tweaks.lang} onCategory={goCategory} isMobile={isMobile} w={w}/>
+          )}
+          {screen==='category' && (
+            <CategoryContent cat={activeCategory} onProduct={goProduct} onHome={goHome} messages={messages} loading={loading} onSend={sendMessage} chatInput={chatInput} setChatInput={setChatInput} T={T} cols={cols} lang={tweaks.lang||'en'}/>
+          )}
+          {screen==='product' && selectedProduct && (
+            <ProductDetailContent product={selectedProduct} messages={messages} loading={loading} onSend={sendMessage} chatInput={chatInput} setChatInput={setChatInput} T={T} isDesktop={isDesktop} onBack={goBack}/>
+          )}
+        </div>
+      </div>
+    </div>
+  );
+}
+
+ReactDOM.createRoot(document.getElementById('root')).render(<App/>);
+</script>
+</body>
+</html>
