@@ -1,0 +1,22 @@
+# Rename `name` to whatever you want your Cloudflare Worker subdomain to be.
+# After deploy, the URL will be:
+#   https://<name>.<your-cf-subdomain>.workers.dev
+name               = "REPLACE-ME-chat-proxy"
+main               = "worker.js"
+compatibility_date = "2024-11-01"
+
+# KV namespace holds per-IP rate-limit counters and the daily token-spend
+# counter. Create it once with:
+#   npx wrangler kv namespace create CHAT_KV
+# then paste the returned id below in place of the REPLACE-ME placeholder.
+kv_namespaces = [
+  { binding = "CHAT_KV", id = "REPLACE-ME-WITH-KV-NAMESPACE-ID" }
+]
+
+# Secrets are NOT stored here. Set them with:
+#   npx wrangler secret put ANTHROPIC_API_KEY
+# (Or via the Cloudflare dashboard → Workers → Settings → Variables.)
+#
+# DO NOT set the secret until you are ready to take the project live —
+# without it, the proxy returns a 500 and the front-end shows an error
+# message, but no API spend is incurred.

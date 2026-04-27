@@ -1,0 +1,15 @@
+# Secrets — never commit
+.env
+.env.*
+*.key
+*.pem
+.dev.vars
+
+# Editor / OS
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
+
+# Wrangler (unused here, but just in case)
+.wrangler/

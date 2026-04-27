@@ -1,0 +1,52 @@
+{
+  "_schema": "Generic knowledge base for the chat template. Edit freely.",
+  "_help": "Each item needs: id, name, type. Other fields are optional. The `attributes` object is free-form — any key/value is shown on the detail screen and sent to the LLM.",
+
+  "meta": {
+    "name": "Example Catalog",
+    "version": "1.0.0",
+    "item_count": 3
+  },
+
+  "items": [
+    {
+      "id": "EX-001",
+      "name": "First Sample Item",
+      "type": "item",
+      "category": "Sample Category A",
+      "description": "This is an example entry. Replace the items array with your own data — products, listings, FAQ entries, anything you want the assistant to know about.",
+      "attributes": {
+        "tagline": "A short one-line summary",
+        "tags": "example, demo, starter",
+        "notes": "Each attribute is rendered on the detail screen and shared with the AI as context."
+      }
+    },
+    {
+      "id": "EX-002",
+      "name": "Second Sample Item",
+      "type": "item",
+      "category": "Sample Category B",
+      "description": "The schema is intentionally loose. Add or remove attributes per item without changing any code — the UI adapts to whatever fields are present.",
+      "attributes": {
+        "tagline": "Another example",
+        "tags": "demo, second",
+        "best_for": "Showing how multiple categories render side-by-side"
+      }
+    },
+    {
+      "id": "EX-003",
+      "name": "Bundle Accessory",
+      "type": "tool",
+      "category": "Accessories",
+      "description": "Items with type='tool' show up under the TOOLS category by default. Use this for accessories, services, add-ons, or any secondary class of thing.",
+      "attributes": {
+        "tagline": "Companion to the main items",
+        "tags": "accessory, demo"
+      }
+    }
+  ],
+
+  "featured": [
+    "First Sample Item"
+  ]
+}
